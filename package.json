@@ -1,0 +1,9 @@
+{
+  "name": "jpcb-body-repair-ponjag",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Control Board & Input Unit Body & Paint Auto2000 Pondok Jagung (Vercel + Supabase)",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1"
+  }
+}

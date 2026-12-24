@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JPCB & Control Board — Body & Paint Auto2000 Pondok Jagung</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">BP</div>
+      <div>
+        <h1>Control Board Body &amp; Paint</h1>
+        <p class="subtitle">Auto2000 Pondok Jagung &bull; Integrated JPCB &amp; Input System</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="connStatus" class="status-pill status-loading">Menghubungkan...</span>
+      <button id="btnRefresh" class="btn btn-secondary" title="Muat ulang data">&#8635; Refresh</button>
+      <button id="btnExportCsv" class="btn btn-secondary">&#128229; Export Excel (CSV)</button>
+      <button id="btnOpenInput" class="btn btn-primary">+ Input Unit Baru</button>
+    </div>
+  </header>
+
+  <!-- BANNER DEMO MODE JIKA ENV BELUM DIISI -->
+  <div id="demoBanner" class="demo-banner hidden">
+    <strong>Mode Simulasi Lokal:</strong> Variabel <code>SUPABASE_URL</code> belum diatur di Vercel. Data tersimpan sementara di browser Anda dan otomatis terhubung ke database cloud begitu Environment Variables diisi.
+  </div>
+
+  <!-- KPI & OTD SUMMARY STRIP -->
+  <section class="kpi-section">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Total WIP Aktif</span>
+        <strong class="kpi-value" id="kpiWip">0</strong>
+        <span class="kpi-sub" id="kpiWipPanels">0 Panel berjalan</span>
+      </div>
+      <div class="kpi-card kpi-danger">
+        <span class="kpi-label">Unit Telat (Overdue)</span>
+        <strong class="kpi-value" id="kpiOverdue">0</strong>
+        <span class="kpi-sub">Lewat Janji Penyerahan</span>
+      </div>
+      <div class="kpi-card kpi-warning">
+        <span class="kpi-label">Target Serah Hari Ini</span>
+        <strong class="kpi-value" id="kpiToday">0</strong>
+        <span class="kpi-sub">ETA jatuh tempo hari ini</span>
+      </div>
+      <div class="kpi-card kpi-success">
+        <span class="kpi-label">Siap Serah / Selesai</span>
+        <strong class="kpi-value" id="kpiFinished">0</strong>
+        <span class="kpi-sub" id="kpiOtdRate">OTD Rate: 100%</span>
+      </div>
+    </div>
+
+    <!-- RINGKASAN PER GRUP -->
+    <div class="group-bar" id="groupSummaryBar"></div>
+  </section>
+
+  <!-- FILTER & NAVIGATION TABS -->
+  <section class="toolbar">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="board">Control Board (JPCB)</button>
+      <button class="tab-btn" data-tab="quick-input">+ Form Input Unit</button>
+      <button class="tab-btn" data-tab="table">Tabel Data &amp; OTD</button>
+      <button class="tab-btn" data-tab="logs">Riwayat Pergerakan Stage</button>
+    </div>
+
+    <div class="filters">
+      <input type="search" id="searchInput" placeholder="Cari Nopol, PKB, Tipe, Asuransi, SA..." />
+      <select id="filterGroup">
+        <option value="ALL">Semua Grup</option>
+        <option value="Muchtar">Grup Muchtar</option>
+        <option value="Iyus">Grup Iyus</option>
+        <option value="Wawan">Grup Wawan</option>
+        <option value="Ponco">Grup Ponco</option>
+        <option value="Ruli">Grup Ruli</option>
+      </select>
+      <select id="filterEta">
+        <option value="ALL">Semua Status ETA</option>
+        <option value="OVERDUE">Telat (Overdue)</option>
+        <option value="TODAY">Target Hari Ini</option>
+        <option value="UPCOMING">Mendatang (Aman)</option>
+        <option value="DONE">Selesai</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- TAB 1: KANBAN CONTROL BOARD -->
+  <main id="tab-board" class="tab-content active">
+    <div class="board-wrapper" id="kanbanBoard"></div>
+  </main>
+
+  <!-- TAB 2: FORM INPUT UNIT LANGSUNG (HALAMAN PENUH) -->
+  <section id="tab-quick-input" class="tab-content">
+    <div class="form-card">
+      <div class="form-card-header">
+        <h2>Input Unit Masuk Baru (Body &amp; Paint)</h2>
+        <p>Data yang diinput akan langsung tampil di Control Board dan tersimpan permanen di database.</p>
+      </div>
+      <form id="inlineUnitForm" class="unit-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nomor PKB *</label>
+            <input type="text" name="pkb" required placeholder="Contoh: PKB-2612-010" />
+          </div>
+          <div class="form-group">
+            <label>Nomor Polisi (Nopol) *</label>
+            <input type="text" name="nopol" required placeholder="Contoh: B 1234 ABC" />
+          </div>
+          <div class="form-group">
+            <label>Tipe Kendaraan *</label>
+            <input type="text" name="tipe_kendaraan" required placeholder="Contoh: Innova Zenix / Avanza" />
+          </div>
+          <div class="form-group">
+            <label>Warna</label>
+            <input type="text" name="warna" placeholder="Contoh: Attitude Black" />
+          </div>
+          <div class="form-group">
+            <label>Asuransi / Pembayaran</label>
+            <input type="text" name="asuransi" list="listAsuransi" value="Asuransi Astra Buana" />
+            <datalist id="listAsuransi">
+              <option value="Asuransi Astra Buana"></option>
+              <option value="Garda Oto"></option>
+              <option value="Tunai / Umum"></option>
+              <option value="ACA Asuransi"></option>
+              <option value="Sinarmas"></option>
+              <option value="Allianz"></option>
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label>Service Advisor (SA)</label>
+            <input type="text" name="sa" placeholder="Nama SA" />
+          </div>
+          <div class="form-group">
+            <label>Kategori Kerusakan</label>
+            <select name="kategori">
+              <option value="Light">Light (Ringan)</option>
+              <option value="Medium" selected>Medium (Sedang)</option>
+              <option value="Heavy">Heavy (Berat)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Jumlah Panel</label>
+            <input type="number" name="jumlah_panel" step="0.5" min="0.5" value="2" />
+          </div>
+          <div class="form-group">
+            <label>Grup Teknisi</label>
+            <select name="grup">
+              <option value="Muchtar">Muchtar</option>
+              <option value="Iyus">Iyus</option>
+              <option value="Wawan">Wawan</option>
+              <option value="Ponco">Ponco</option>
+              <option value="Ruli">Ruli</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Stage Awal</label>
+            <select name="stage" class="stage-select"></select>
+          </div>
+          <div class="form-group">
+            <label>Tanggal Masuk</label>
+            <input type="date" name="tgl_masuk" id="inlineTglMasuk" />
+          </div>
+          <div class="form-group">
+            <label>Janji Penyerahan (ETA) *</label>
+            <input type="date" name="janji_selesai" required />
+          </div>
+        </div>
+        <div class="form-group full-width">
+          <label>Keterangan / Catatan Pekerjaan</label>
+          <textarea name="keterangan" rows="2" placeholder="Catatan part, tambahan SPK, atau instruksi khusus..."></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="reset" class="btn btn-secondary">Reset Form</button>
+          <button type="submit" class="btn btn-primary">Simpan Unit ke Control Board</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- TAB 3: TABEL DATA LENGKAP -->
+  <section id="tab-table" class="tab-content">
+    <div class="table-card">
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>PKB</th>
+              <th>Nopol</th>
+              <th>Kendaraan &amp; Warna</th>
+              <th>Asuransi</th>
+              <th>SA</th>
+              <th>Grup</th>
+              <th>Panel</th>
+              <th>Stage Saat Ini</th>
+              <th>Janji Serah (ETA)</th>
+              <th>Status OTD</th>
+              <th>Keterangan</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="unitsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: LOG PERGERAKAN STAGE -->
+  <section id="tab-logs" class="tab-content">
+    <div class="table-card">
+      <div class="form-card-header">
+        <h2>Riwayat Perubahan Stage (Otomatis)</h2>
+        <p>Setiap perpindahan tahapan unit tercatat otomatis beserta waktu perubahannya.</p>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>Nopol</th>
+              <th>PKB</th>
+              <th>Grup</th>
+              <th>Dari Stage</th>
+              <th>Ke Stage</th>
+              <th>Catatan</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL INPUT / EDIT UNIT -->
+  <div id="unitModal" class="modal hidden">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modalTitle">Input Unit Baru</h3>
+        <button id="btnCloseModal" class="btn-icon">&times;</button>
+      </div>
+      <form id="modalUnitForm" class="unit-form">
+        <input type="hidden" name="id" id="modalUnitId" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nomor PKB *</label>
+            <input type="text" name="pkb" required />
+          </div>
+          <div class="form-group">
+            <label>Nomor Polisi (Nopol) *</label>
+            <input type="text" name="nopol" required />
+          </div>
+          <div class="form-group">
+            <label>Tipe Kendaraan *</label>
+            <input type="text" name="tipe_kendaraan" required />
+          </div>
+          <div class="form-group">
+            <label>Warna</label>
+            <input type="text" name="warna" />
+          </div>
+          <div class="form-group">
+            <label>Asuransi / Pembayaran</label>
+            <input type="text" name="asuransi" list="listAsuransi" />
+          </div>
+          <div class="form-group">
+            <label>Service Advisor (SA)</label>
+            <input type="text" name="sa" />
+          </div>
+          <div class="form-group">
+            <label>Kategori Kerusakan</label>
+            <select name="kategori">
+              <option value="Light">Light</option>
+              <option value="Medium">Medium</option>
+              <option value="Heavy">Heavy</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Jumlah Panel</label>
+            <input type="number" name="jumlah_panel" step="0.5" min="0.5" value="1" />
+          </div>
+          <div class="form-group">
+            <label>Grup Teknisi</label>
+            <select name="grup">
+              <option value="Muchtar">Muchtar</option>
+              <option value="Iyus">Iyus</option>
+              <option value="Wawan">Wawan</option>
+              <option value="Ponco">Ponco</option>
+              <option value="Ruli">Ruli</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Stage</label>
+            <select name="stage" class="stage-select"></select>
+          </div>
+          <div class="form-group">
+            <label>Tanggal Masuk</label>
+            <input type="date" name="tgl_masuk" />
+          </div>
+          <div class="form-group">
+            <label>Janji Penyerahan (ETA) *</label>
+            <input type="date" name="janji_selesai" required />
+          </div>
+        </div>
+        <div class="form-group full-width">
+          <label>Keterangan / Catatan</label>
+          <textarea name="keterangan" rows="2"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnDeleteUnit" class="btn btn-danger hidden">Hapus Unit</button>
+          <div class="modal-footer-right">
+            <button type="button" id="btnCancelModal" class="btn btn-secondary">Batal</button>
+            <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
