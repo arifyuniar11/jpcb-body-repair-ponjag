@@ -46,27 +46,36 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    if (req.method === 'GET') {
-      const { data: units, error } = await supabase
+if (req.method === 'GET') {
+  try {
+    let allUnits = [];
+    let from = 0;
+    const step = 1000;
+    let hasMore = true;
+
+    while (hasMore) {
+      const { data, error } = await supabase
         .from('units')
         .select('*')
         .order('janji_selesai', { ascending: true })
-        .order('created_at', { ascending: false });
+        .range(from, from + step - 1);
 
       if (error) throw error;
 
-      const { data: logs } = await supabase
-        .from('stage_logs')
-        .select('*')
-        .order('changed_at', { ascending: false })
-        .limit(100);
-
-      return res.status(200).json({
-        status: 'success',
-        units: units || [],
-        logs: logs || []
-      });
+      if (data && data.length > 0) {
+        allUnits = allUnits.concat(data);
+        from += step;
+        if (data.length < step) hasMore = false;
+      } else {
+        hasMore = false;
+      }
     }
+
+    return res.status(200).json(allUnits);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+}
 
     const user = verifyUserToken(req.headers.authorization);
     if (!user) {
