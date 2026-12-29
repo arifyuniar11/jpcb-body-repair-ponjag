@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CONTROL BOARD AUTO 2000 PONDOK JAGUNG ALL</title>
+  <title>JPCB AUTO2000 BODY &amp; PAINT PONDOK JAGUNG</title>
   <link rel="stylesheet" href="/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -18,7 +18,7 @@
         <div class="a2k-logo-box">
           <span class="a2k-title">AUTO2000</span>
           <span class="a2k-sub">BODY &amp; PAINT PONDOK JAGUNG</span>
-          <span class="a2k-pill">OFFICIAL SERVICE</span>
+          <span class="a2k-pill">OFFICIAL SERVICE • JPCB</span>
         </div>
         <h2>CONTROL BOARD JPCB</h2>
         <p>Silakan login sesuai jabatan untuk mengakses papan kontrol bengkel</p>
@@ -50,171 +50,259 @@
 
       <div class="login-tv-divider">
         <button type="button" id="btnTvMode" class="btn btn-secondary btn-block">
-          &#128250; Buka Mode Monitor TV Bengkel (Read-Only Tanpa Login)
+          &#128250; Buka Mode Layar TV Bengkel (Read-Only Tanpa Login)
         </button>
       </div>
     </div>
   </section>
 
   <!-- ===================================================================== -->
-  <!-- APLIKASI UTAMA CONTROL BOARD                                          -->
+  <!-- APLIKASI UTAMA CONTROL BOARD JPCB                                     -->
   <!-- ===================================================================== -->
   <div id="mainApp" class="hidden">
-    <!-- TOP HEADER ALA AUTO2000 PONDOK JAGUNG -->
-    <header class="a2k-header">
-      <div class="a2k-header-left">
-        <div class="a2k-badge-card">
-          <div class="a2k-red">AUTO2000</div>
-          <div class="a2k-bp">
-            <strong>BODY &amp; PAINT</strong>
-            <span>PONDOK JAGUNG</span>
-            <span class="a2k-official">OFFICIAL SERVICE</span>
+    <!-- TOP DARK HEADER ALA /BOARD -->
+    <header class="top-nav-dark">
+      <div class="nav-brand-area">
+        <div class="brand-icon-red">&#128663;</div>
+        <div class="brand-text-wrap">
+          <div class="brand-title-row">
+            <span class="brand-a2k">AUTO2000</span>
+            <span class="brand-bp">BODY &amp; PAINT</span>
+            <span class="brand-jpcb-pill">JPCB</span>
           </div>
-        </div>
-        <div class="a2k-main-title">
-          <h1 id="boardHeadline">CONTROL BOARD AUTO 2000 PONDOK JAGUNG ALL</h1>
-          <div class="a2k-meta-line">
-            <span id="lastUpdateText">Last Update : -</span>
+          <div class="brand-sub-row">
+            <span id="boardHeadline">Cabang Pondok Jagung</span>
             <span>&bull;</span>
-            <span id="connStatus" class="live-dot-badge">Menghubungkan...</span>
+            <span id="lastUpdateText">Update -</span>
           </div>
         </div>
       </div>
 
-      <div class="a2k-header-right">
-        <div id="activeUserBadge" class="user-role-badge">Role</div>
-        <button id="btnRefresh" class="btn btn-secondary btn-sm" title="Refresh data">&#8635; Refresh</button>
-        <button id="btnOpenInput" class="btn btn-primary btn-sm admin-only">+ Input Unit</button>
-        <button id="btnLogout" class="btn btn-dark btn-sm">Logout</button>
+      <!-- NAVIGASI UTAMA TENGAH -->
+      <nav class="top-main-nav" id="topMainNav">
+        <button type="button" class="top-nav-btn active" data-nav="board" onclick="switchTopSection('board', this)">
+          &#9638; Papan JPCB
+        </button>
+        <button type="button" class="top-nav-btn" data-nav="mobile-grup" onclick="switchTopSection('mobile-grup', this)">
+          &#128241; Mode Mobile Grup
+        </button>
+        <button type="button" class="top-nav-btn" data-nav="kpi-report" onclick="switchTopSection('kpi-report', this)">
+          &#128202; KPI &amp; Lead Time
+        </button>
+        <button type="button" class="top-nav-btn" data-nav="admin-panel" onclick="switchTopSection('admin-panel', this)">
+          &#9881; Data &amp; Admin Panel
+        </button>
+        <button type="button" class="top-nav-btn" id="btnToggleTv" onclick="toggleTvDisplayMode()">
+          &#128250; Layar TV
+        </button>
+      </nav>
+
+      <!-- STATUS LIVE & AKUN KANAN -->
+      <div class="nav-right-area">
+        <div id="connStatus" class="live-status-pill">&#9679; LIVE: Supabase</div>
+        <button type="button" id="btnRefresh" class="btn-nav-icon" title="Refresh Data">&#8635;</button>
+        <div id="activeUserBadge" class="user-dark-pill">ADMIN</div>
+        <button type="button" id="btnLogout" class="btn-nav-icon btn-logout-icon" title="Logout">&#10162;</button>
       </div>
     </header>
 
     <!-- BANNER JIKA ENV SUPABASE BELUM TERHUBUNG -->
     <div id="demoBanner" class="demo-banner hidden">
-      <strong>Perhatian — Mode Simulasi Lokal:</strong> Variabel <code>SUPABASE_URL</code> belum terbaca atau belum diisi di Vercel Environment Variables. Klik tab <strong>Import Excel / Sync</strong> untuk melihat panduan menghubungkan Supabase &amp; Spreadsheet PTM 2026.
+      <strong>Perhatian — Mode Simulasi Lokal:</strong> Variabel <code>SUPABASE_URL</code> belum terbaca di Vercel Environment Variables.
     </div>
 
     <!-- DATALISTS AUTOCOMPLETE -->
     <datalist id="listTipeKendaraan"></datalist>
     <datalist id="listWarnaKendaraan"></datalist>
 
-    <!-- FILTER BAR LENGKAP -->
-    <section class="filter-bar-card">
-      <div class="search-box-wrap">
-        <input type="search" id="searchInput" placeholder="Ketik Nopol / PKB / SA / Tipe..." />
-        <button type="button" id="btnResetFilters" class="btn btn-blue btn-sm">Reset</button>
+    <!-- KARTU SUMMARY KPI & ETA (9 KARTU INTERAKTIF KLIK-FILTER) -->
+    <section class="kpi-cards-strip">
+      <div class="kpi-box kpi-wip active-filter" data-etafilter="ALL" onclick="selectEtaFilter('ALL', this)">
+        <div class="kpi-box-label">WIP AKTIF</div>
+        <div class="kpi-box-main">
+          <span class="kpi-box-num" id="sumTotal">0</span>
+          <span class="kpi-panel-pill" id="sumTotalPanel">0p</span>
+        </div>
       </div>
-      <select id="filterSa">
-        <option value="ALL">Semua SA</option>
-      </select>
-      <select id="filterAsuransi">
-        <option value="ALL">Semua Asuransi</option>
-      </select>
-      <select id="filterGroup">
-        <option value="ALL">Semua Grup</option>
-        <option value="Muchtar">Grup Muchtar</option>
-        <option value="Iyus">Grup Iyus</option>
-        <option value="Wawan">Grup Wawan</option>
-        <option value="Ponco">Grup Ponco</option>
-        <option value="Ruli">Grup Ruli</option>
-      </select>
-      <select id="filterKategori">
-        <option value="ALL">Semua Kategori</option>
-      </select>
-      <select id="viewDensity">
-        <option value="normal">&#128241; Normal</option>
-        <option value="compact">&#128250; Compact TV</option>
-      </select>
-    </section>
 
-    <!-- 7 KARTU SUMMARY ETA INTERAKTIF (KLIK UNTUK FILTER) -->
-    <section class="eta-summary-grid">
-      <div class="eta-card active-filter" data-etafilter="ALL" onclick="selectEtaFilter('ALL', this)">
-        <div class="eta-card-title">Total Unit</div>
-        <div class="eta-card-num" id="sumTotal">0</div>
-        <div class="eta-card-sub" id="sumTotalPanel">0 Panel WIP</div>
+      <div class="kpi-box kpi-overdue" data-etafilter="OVERDUE" onclick="selectEtaFilter('OVERDUE', this)">
+        <div class="kpi-box-label text-red">&#128293; OVERDUE / TELAT</div>
+        <div class="kpi-box-num text-red" id="sumOverdue">0</div>
+        <div class="kpi-box-sub">Lewat janji serah</div>
       </div>
-      <div class="eta-card" data-etafilter="OVERDUE" onclick="selectEtaFilter('OVERDUE', this)">
-        <div class="eta-card-title"><span class="dot dot-red"></span> Telat ETA</div>
-        <div class="eta-card-num text-red" id="sumOverdue">0</div>
-        <div class="eta-card-sub">Lewat janji serah</div>
+
+      <div class="kpi-box kpi-today" data-etafilter="TODAY" onclick="selectEtaFilter('TODAY', this)">
+        <div class="kpi-box-label text-orange">&#128197; DEADLINE HARI INI</div>
+        <div class="kpi-box-num text-orange" id="sumToday">0</div>
+        <div class="kpi-box-sub">Harus selesai hari ini</div>
       </div>
-      <div class="eta-card" data-etafilter="TODAY" onclick="selectEtaFilter('TODAY', this)">
-        <div class="eta-card-title"><span class="dot dot-orange"></span> Hari Ini</div>
-        <div class="eta-card-num text-orange" id="sumToday">0</div>
-        <div class="eta-card-sub">Harus selesai hari ini</div>
+
+      <div class="kpi-box kpi-tomorrow" data-etafilter="TOMORROW" onclick="selectEtaFilter('TOMORROW', this)">
+        <div class="kpi-box-label text-yellow">&#9200; JANJI BESOK</div>
+        <div class="kpi-box-num text-yellow" id="sumTomorrow">0</div>
+        <div class="kpi-box-sub">ETA H+1</div>
       </div>
-      <div class="eta-card" data-etafilter="TOMORROW" onclick="selectEtaFilter('TOMORROW', this)">
-        <div class="eta-card-title"><span class="dot dot-yellow"></span> Janji Besok</div>
-        <div class="eta-card-num text-yellow" id="sumTomorrow">0</div>
-        <div class="eta-card-sub">ETA H+1</div>
+
+      <div class="kpi-box kpi-h3" data-etafilter="H3" onclick="selectEtaFilter('H3', this)">
+        <div class="kpi-box-label text-green">&#128994; H-3 / PANTAU</div>
+        <div class="kpi-box-num text-green" id="sumH3">0</div>
+        <div class="kpi-box-sub">ETA H+2 s/d H+3</div>
       </div>
-      <div class="eta-card" data-etafilter="H3" onclick="selectEtaFilter('H3', this)">
-        <div class="eta-card-title"><span class="dot dot-green"></span> H-3</div>
-        <div class="eta-card-num text-green" id="sumH3">0</div>
-        <div class="eta-card-sub">ETA H+2 s/d H+3</div>
+
+      <div class="kpi-box kpi-safe" data-etafilter="SAFE" onclick="selectEtaFilter('SAFE', this)">
+        <div class="kpi-box-label text-blue">&#128309; AMAN</div>
+        <div class="kpi-box-num text-blue" id="sumSafe">0</div>
+        <div class="kpi-box-sub">ETA &gt; 3 Hari</div>
       </div>
-      <div class="eta-card" data-etafilter="SAFE" onclick="selectEtaFilter('SAFE', this)">
-        <div class="eta-card-title"><span class="dot dot-blue"></span> Aman</div>
-        <div class="eta-card-num text-blue" id="sumSafe">0</div>
-        <div class="eta-card-sub">ETA &gt; 3 Hari</div>
+
+      <div class="kpi-box kpi-stoppage" data-etafilter="STOPPAGE" onclick="selectEtaFilter('STOPPAGE', this)">
+        <div class="kpi-box-label text-crimson">&#9888; JOB STOPPAGE</div>
+        <div class="kpi-box-num text-crimson" id="sumStoppage">0</div>
+        <div class="kpi-box-sub">Kendala / tunggu part</div>
       </div>
-      <div class="eta-card" data-etafilter="DONE" onclick="selectEtaFilter('DONE', this)">
-        <div class="eta-card-title"><span class="dot dot-done"></span> Unit Selesai</div>
-        <div class="eta-card-num text-emerald" id="sumDone">0</div>
-        <div class="eta-card-sub" id="sumOtdPct">OTD: 100%</div>
+
+      <div class="kpi-box kpi-stuck" data-etafilter="STUCK" onclick="selectEtaFilter('STUCK', this)">
+        <div class="kpi-box-label text-rose">&#128338; STUCK / BOTTLENECK</div>
+        <div class="kpi-box-num text-rose" id="sumStuck">0</div>
+        <div class="kpi-box-sub">&gt; 24 jam di 1 tahap</div>
+      </div>
+
+      <div class="kpi-box kpi-ready-dark" data-etafilter="DONE" onclick="selectEtaFilter('DONE', this)">
+        <div class="kpi-box-label">&#9989; UNIT SELESAI / READY</div>
+        <div class="kpi-box-num" id="sumDone">0</div>
+        <div class="kpi-box-sub" id="sumOtdPct">OTD: 100%</div>
       </div>
     </section>
 
-    <!-- KETERANGAN WARNA & LIVE FEED TICKER -->
-    <section class="legend-feed-wrap">
-      <div class="color-legend-bar">
-        <span>&#128204; Keterangan Warna:</span>
-        <span><i class="dot dot-red"></i> Merah = Telat ETA</span>
-        <span><i class="dot dot-orange"></i> Oranye = Hari Ini</span>
-        <span><i class="dot dot-yellow"></i> Kuning = Besok</span>
-        <span><i class="dot dot-green"></i> Hijau = H-3 / Pantau</span>
-        <span><i class="dot dot-blue"></i> Biru = Aman</span>
+    <!-- ===================================================================== -->
+    <!-- SECTION 1: PAPAN JPCB (MATRIX GRUP x TAHAP / KANBAN / JADWAL ETA)      -->
+    <!-- ===================================================================== -->
+    <main id="section-board" class="main-section active">
+      <!-- TOOLBAR SUB-VIEW & AKSI CEPAT -->
+      <div class="board-control-panel">
+        <div class="board-top-controls">
+          <div class="view-mode-switcher">
+            <button type="button" class="mode-pill active" data-boardmode="matrix" onclick="switchBoardMode('matrix', this)">
+              &#9638; Matrix Grup &times; Tahap
+            </button>
+            <button type="button" class="mode-pill" data-boardmode="kanban" onclick="switchBoardMode('kanban', this)">
+              &#9707; Kanban Drag &amp; Drop
+            </button>
+            <button type="button" class="mode-pill" data-boardmode="schedule" onclick="switchBoardMode('schedule', this)">
+              &#128197; Jadwal Janji Serah
+            </button>
+          </div>
+
+          <div class="board-right-actions">
+            <button type="button" id="btnExportCsv" class="btn btn-secondary btn-sm">&#128229; Export Excel</button>
+            <button type="button" id="btnRefreshBoard" class="btn btn-secondary btn-sm" onclick="fetchUnits()">&#8635; Refresh</button>
+            <button type="button" id="btnOpenInput" class="btn btn-primary btn-sm admin-only">+ Input PKB Baru</button>
+          </div>
+        </div>
+
+        <!-- BARIS FILTER LENGKAP -->
+        <div class="board-filter-row">
+          <div class="search-input-group">
+            <input type="search" id="searchInput" placeholder="Cari Nopol, No. PKB, Type, Asuransi, SA..." />
+            <button type="button" id="btnResetFilters" class="btn btn-blue btn-sm">Reset</button>
+          </div>
+          <select id="filterGroup">
+            <option value="ALL">Semua Grup</option>
+            <option value="Muchtar">Grup Muchtar</option>
+            <option value="Iyus">Grup Iyus</option>
+            <option value="Wawan">Grup Wawan</option>
+            <option value="Ponco">Grup Ponco</option>
+            <option value="Ruli">Grup Ruli</option>
+          </select>
+          <select id="filterSa">
+            <option value="ALL">Semua SA</option>
+          </select>
+          <select id="filterAsuransi">
+            <option value="ALL">Semua Asuransi</option>
+          </select>
+          <select id="filterKategori">
+            <option value="ALL">Semua Kategori</option>
+          </select>
+          <select id="viewDensity">
+            <option value="normal">&#128241; Kartu Normal</option>
+            <option value="compact">&#128250; Kartu Padat (TV)</option>
+          </select>
+        </div>
+
+        <!-- LEGENDA STATUS & LIVE FEED TICKER -->
+        <div class="legend-ticker-strip">
+          <div class="status-badges-legend">
+            <span><strong>Status:</strong></span>
+            <span class="st-pill st-wait">WAIT</span>
+            <span class="st-pill st-proses">PROSES</span>
+            <span class="st-pill st-stop">STOPPAGE</span>
+            <span class="sep">|</span>
+            <span><i class="dot dot-red"></i> Telat ETA</span>
+            <span><i class="dot dot-orange"></i> Hari Ini</span>
+            <span><i class="dot dot-yellow"></i> Besok</span>
+            <span><i class="dot dot-green"></i> H-3</span>
+            <span><i class="dot dot-blue"></i> Aman</span>
+          </div>
+          <div class="live-feed-inline" id="liveFeedTicker">
+            <strong>&#9889; Live Feed:</strong> <span>Memuat aktivitas terbaru...</span>
+          </div>
+        </div>
       </div>
 
-      <div class="live-feed-bar" id="liveFeedTicker">
-        <strong>&#9889; Live Feed:</strong> <span>Belum ada riwayat perpindahan stage terbaru.</span>
+      <!-- VIEW 1A: MATRIX GRUP x TAHAP (TAMPILAN UTAMA SEPERTI /BOARD) -->
+      <div id="view-matrix" class="board-subview active">
+        <div class="matrix-scroll-container" id="matrixBoardContainer"></div>
       </div>
-    </section>
 
-    <!-- NAVIGATION TABS -->
-    <section class="nav-tabs-bar">
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="board">Control Board (JPCB)</button>
-        <button class="tab-btn" data-tab="kpi-report">&#128202; Grafik &amp; Laporan OTD</button>
-        <button class="tab-btn admin-only" data-tab="quick-input">+ Form Input Unit</button>
-        <button class="tab-btn admin-only" data-tab="import-sync">&#128229; Import Excel / Sync PTM 2026</button>
-        <button class="tab-btn" data-tab="table">Tabel Data Lengkap</button>
-        <button class="tab-btn" data-tab="logs">Riwayat Live Feed</button>
+      <!-- VIEW 1B: KANBAN DRAG & DROP 14 TAHAPAN -->
+      <div id="view-kanban" class="board-subview">
+        <div class="kanban-scroll-wrapper" id="kanbanBoard"></div>
       </div>
-      <div class="tabs-right">
-        <button id="btnExportCsv" class="btn btn-secondary btn-sm">&#128229; Export Excel (CSV)</button>
-      </div>
-    </section>
 
-    <!-- TAB 1: KANBAN CONTROL BOARD 14 TAHAPAN -->
-    <main id="tab-board" class="tab-content active">
-      <div class="board-wrapper" id="kanbanBoard"></div>
+      <!-- VIEW 1C: JADWAL JANJI SERAH (GROUP BY ETA) -->
+      <div id="view-schedule" class="board-subview">
+        <div class="kanban-scroll-wrapper" id="scheduleBoard"></div>
+      </div>
     </main>
 
-    <!-- TAB 2: GRAFIK TREN OTD BULANAN & LAPORAN PER ASURANSI / GRUP -->
-    <section id="tab-kpi-report" class="tab-content">
+    <!-- ===================================================================== -->
+    <!-- SECTION 2: MODE MOBILE GRUP (KHUSUS UPDATE CEPAT KEPALA GRUP DI HP)   -->
+    <!-- ===================================================================== -->
+    <section id="section-mobile-grup" class="main-section">
+      <div class="mobile-grup-wrapper">
+        <div class="mobile-grup-header">
+          <div>
+            <h2>Mode Mobile Kepala Grup</h2>
+            <p>Pilih grup teknisi untuk update progres unit dengan cepat di layar HP / Tablet</p>
+          </div>
+          <select id="mobileGroupSelect" class="mobile-grp-dropdown" onchange="renderMobileGroupView()">
+            <option value="ALL">Semua Grup</option>
+            <option value="Muchtar">Grup Muchtar</option>
+            <option value="Iyus">Grup Iyus</option>
+            <option value="Wawan">Grup Wawan</option>
+            <option value="Ponco">Grup Ponco</option>
+            <option value="Ruli">Grup Ruli</option>
+          </select>
+        </div>
+        <div id="mobileGroupContainer" class="mobile-cards-list"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION 3: KPI & LEAD TIME (GRAFIK OTD BULANAN, ASURANSI & GRUP)      -->
+    <!-- ===================================================================== -->
+    <section id="section-kpi-report" class="main-section">
       <div class="report-toolbar">
         <div class="report-title">
-          <h2>Analisa Tren OTD Bulanan, Performa Grup &amp; Rekap Asuransi</h2>
+          <h2>Analisa KPI, Tren OTD Bulanan, Performa Grup &amp; Rekap Asuransi</h2>
           <p>Filter berdasarkan rentang tanggal Janji Penyerahan (ETA) atau tampilkan seluruh data.</p>
         </div>
         <div class="report-filters">
           <label>Dari: <input type="date" id="repDateFrom" /></label>
           <label>Sampai: <input type="date" id="repDateTo" /></label>
-          <button id="btnRepThisMonth" class="btn btn-secondary btn-sm">Bulan Ini</button>
-          <button id="btnRepAll" class="btn btn-secondary btn-sm">Semua Waktu</button>
-          <button id="btnExportReportCsv" class="btn btn-primary btn-sm">&#128229; Export Rekap Laporan</button>
+          <button type="button" id="btnRepThisMonth" class="btn btn-secondary btn-sm">Bulan Ini</button>
+          <button type="button" id="btnRepAll" class="btn btn-secondary btn-sm">Semua Waktu</button>
+          <button type="button" id="btnExportReportCsv" class="btn btn-primary btn-sm">&#128229; Export Rekap KPI</button>
         </div>
       </div>
 
@@ -297,170 +385,185 @@
       </div>
     </section>
 
-    <!-- TAB 3: FORM INPUT UNIT BARU (KHUSUS ADMIN / PTM) -->
-    <section id="tab-quick-input" class="tab-content">
-      <div class="form-card">
-        <div class="form-card-header">
-          <h2>Input Unit Masuk Baru (Body &amp; Paint)</h2>
-          <p>Khusus Admin / PTM. Pilihan Asuransi, SA, Tipe Kendaraan, Kategori, dan Grup sesuai master PTM 2026.</p>
+    <!-- ===================================================================== -->
+    <!-- SECTION 4: DATA & ADMIN PANEL (TABEL, INPUT UNIT, IMPORT, LOGS)       -->
+    <!-- ===================================================================== -->
+    <section id="section-admin-panel" class="main-section">
+      <div class="admin-subtabs-bar">
+        <div class="tabs">
+          <button type="button" class="subtab-btn active" data-subtab="table" onclick="switchAdminSubtab('table', this)">&#128203; Tabel Data Lengkap</button>
+          <button type="button" class="subtab-btn admin-only" data-subtab="quick-input" onclick="switchAdminSubtab('quick-input', this)">+ Input PKB Baru</button>
+          <button type="button" class="subtab-btn admin-only" data-subtab="import-sync" onclick="switchAdminSubtab('import-sync', this)">&#128229; Import Excel / Sync PTM 2026</button>
+          <button type="button" class="subtab-btn" data-subtab="logs" onclick="switchAdminSubtab('logs', this)">&#9889; Riwayat Live Feed</button>
         </div>
-        <form id="inlineUnitForm" class="unit-form">
-          <div class="form-grid">
-            <div class="form-group">
-              <label>Nomor PKB *</label>
-              <input type="text" name="pkb" required placeholder="Contoh: 11486 atau T053SPA26001234" />
-            </div>
-            <div class="form-group">
-              <label>Nomor Polisi (Nopol) *</label>
-              <input type="text" name="nopol" required placeholder="Contoh: B 1775 HZK" />
-            </div>
-            <div class="form-group">
-              <label>Tipe Kendaraan *</label>
-              <input type="text" name="tipe_kendaraan" list="listTipeKendaraan" required placeholder="Pilih atau ketik tipe (Innova, Avanza...)" autocomplete="off" />
-            </div>
-            <div class="form-group">
-              <label>Warna</label>
-              <input type="text" name="warna" list="listWarnaKendaraan" placeholder="Pilih atau ketik warna..." autocomplete="off" />
-            </div>
-            <div class="form-group">
-              <label>Asuransi / Pembayaran *</label>
-              <select name="asuransi" class="asuransi-select" onchange="toggleCustomInput(this, 'inlineAsuransiCustom')"></select>
-              <input type="text" id="inlineAsuransiCustom" class="custom-manual-input hidden" placeholder="Ketik nama asuransi lainnya..." />
-            </div>
-            <div class="form-group">
-              <label>Service Advisor (SA)</label>
-              <select name="sa" class="sa-select" onchange="toggleCustomInput(this, 'inlineSaCustom')"></select>
-              <input type="text" id="inlineSaCustom" class="custom-manual-input hidden" placeholder="Ketik nama SA baru..." />
-            </div>
-            <div class="form-group">
-              <label>Kategori Kerusakan</label>
-              <select name="kategori" class="kategori-select"></select>
-            </div>
-            <div class="form-group">
-              <label>Jumlah Panel</label>
-              <input type="number" name="jumlah_panel" step="0.5" min="0.5" value="2" />
-            </div>
-            <div class="form-group">
-              <label>Grup Teknisi</label>
-              <select name="grup" class="grup-select"></select>
-            </div>
-            <div class="form-group">
-              <label>Stage Awal</label>
-              <select name="stage" class="stage-select"></select>
-            </div>
-            <div class="form-group">
-              <label>Tanggal Masuk</label>
-              <input type="date" name="tgl_masuk" id="inlineTglMasuk" />
-            </div>
-            <div class="form-group">
-              <label>Janji Penyerahan (ETA) *</label>
-              <input type="date" name="janji_selesai" required />
-            </div>
-          </div>
-          <div class="form-group full-width">
-            <label>Keterangan / Catatan Pekerjaan</label>
-            <textarea name="keterangan" rows="2" placeholder="Catatan part, tambahan SPK, atau instruksi khusus..."></textarea>
-          </div>
-          <div class="form-actions">
-            <button type="reset" class="btn btn-secondary" onclick="resetCustomInputs('inlineUnitForm')">Reset Form</button>
-            <button type="submit" class="btn btn-primary">Simpan Unit ke Control Board</button>
-          </div>
-        </form>
       </div>
-    </section>
 
-    <!-- TAB 4: IMPORT EXCEL / SYNC SPREADSHEET PTM 2026 (KHUSUS ADMIN / PTM) -->
-    <section id="tab-import-sync" class="tab-content">
-      <div class="sync-grid">
+      <!-- SUBTAB A: TABEL DATA LENGKAP -->
+      <div id="subtab-table" class="admin-subview active">
+        <div class="table-card">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>PKB</th>
+                  <th>Nopol</th>
+                  <th>Kendaraan &amp; Warna</th>
+                  <th>Asuransi</th>
+                  <th>SA</th>
+                  <th>Grup</th>
+                  <th>Kategori</th>
+                  <th>Panel</th>
+                  <th>Stage Saat Ini</th>
+                  <th>Janji Serah (ETA)</th>
+                  <th>Status ETA</th>
+                  <th>Keterangan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="unitsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB B: FORM INPUT UNIT BARU -->
+      <div id="subtab-quick-input" class="admin-subview">
         <div class="form-card">
           <div class="form-card-header">
-            <h2>1. Import Sekali Klik dari File Excel / CSV (120+ Unit)</h2>
-            <p>Upload file <code>.xlsx</code> atau <code>.csv</code> hasil export dari Spreadsheet <strong>PTM 2026 (sheet DATA DB)</strong> atau dari <strong>Control Board lama</strong> untuk langsung mengisi seluruh unit aktif ke database.</p>
+            <h2>Input Unit Masuk Baru (Body &amp; Paint)</h2>
+            <p>Khusus Admin / PTM. Pilihan Asuransi, SA, Tipe Kendaraan, Kategori, dan Grup sesuai master PTM 2026.</p>
           </div>
-          <div class="upload-box">
-            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" />
-            <p class="upload-hint">Mendukung format <strong>.xlsx</strong> dan <strong>.csv</strong>. Kolom otomatis dikenali (PKB, Nopol, Type, Warna, Asuransi, SA, Kategori, Panel, Grup, Status/Stage, Tgl Masuk, ETA, Tgl Selesai, Keterangan).</p>
-          </div>
-          <div id="importPreviewBox" class="import-preview hidden">
-            <div class="preview-summary" id="importPreviewSummary"></div>
+          <form id="inlineUnitForm" class="unit-form">
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Nomor PKB *</label>
+                <input type="text" name="pkb" required placeholder="Contoh: 11486" />
+              </div>
+              <div class="form-group">
+                <label>Nomor Polisi (Nopol) *</label>
+                <input type="text" name="nopol" required placeholder="Contoh: B 1775 HZK" />
+              </div>
+              <div class="form-group">
+                <label>Tipe Kendaraan *</label>
+                <input type="text" name="tipe_kendaraan" list="listTipeKendaraan" required placeholder="Pilih atau ketik tipe (Innova, Avanza...)" autocomplete="off" />
+              </div>
+              <div class="form-group">
+                <label>Warna</label>
+                <input type="text" name="warna" list="listWarnaKendaraan" placeholder="Pilih atau ketik warna..." autocomplete="off" />
+              </div>
+              <div class="form-group">
+                <label>Asuransi / Pembayaran *</label>
+                <select name="asuransi" class="asuransi-select" onchange="toggleCustomInput(this, 'inlineAsuransiCustom')"></select>
+                <input type="text" id="inlineAsuransiCustom" class="custom-manual-input hidden" placeholder="Ketik nama asuransi lainnya..." />
+              </div>
+              <div class="form-group">
+                <label>Service Advisor (SA)</label>
+                <select name="sa" class="sa-select" onchange="toggleCustomInput(this, 'inlineSaCustom')"></select>
+                <input type="text" id="inlineSaCustom" class="custom-manual-input hidden" placeholder="Ketik nama SA baru..." />
+              </div>
+              <div class="form-group">
+                <label>Kategori Kerusakan</label>
+                <select name="kategori" class="kategori-select"></select>
+              </div>
+              <div class="form-group">
+                <label>Jumlah Panel</label>
+                <input type="number" name="jumlah_panel" step="0.5" min="0.5" value="2" />
+              </div>
+              <div class="form-group">
+                <label>Grup Teknisi</label>
+                <select name="grup" class="grup-select"></select>
+              </div>
+              <div class="form-group">
+                <label>Stage Awal</label>
+                <select name="stage" class="stage-select"></select>
+              </div>
+              <div class="form-group">
+                <label>Tanggal Masuk</label>
+                <input type="date" name="tgl_masuk" id="inlineTglMasuk" />
+              </div>
+              <div class="form-group">
+                <label>Janji Penyerahan (ETA) *</label>
+                <input type="date" name="janji_selesai" required />
+              </div>
+            </div>
+            <div class="form-group full-width">
+              <label>Keterangan / Catatan Pekerjaan</label>
+              <textarea name="keterangan" rows="2" placeholder="Catatan part, tambahan SPK, atau instruksi khusus..."></textarea>
+            </div>
             <div class="form-actions">
-              <button type="button" id="btnConfirmImport" class="btn btn-primary">&#128640; Upload &amp; Sinkronkan Semua Unit ke Database</button>
+              <button type="reset" class="btn btn-secondary" onclick="resetCustomInputs('inlineUnitForm')">Reset Form</button>
+              <button type="submit" class="btn btn-primary">Simpan Unit ke Control Board</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- SUBTAB C: IMPORT EXCEL / SYNC -->
+      <div id="subtab-import-sync" class="admin-subview">
+        <div class="sync-grid">
+          <div class="form-card">
+            <div class="form-card-header">
+              <h2>1. Import Sekali Klik dari File Excel / CSV</h2>
+              <p>Upload file <code>.xlsx</code> atau <code>.csv</code> untuk langsung mengisi unit aktif ke database.</p>
+            </div>
+            <div class="upload-box">
+              <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" />
+              <p class="upload-hint">Mendukung format <strong>.xlsx</strong> dan <strong>.csv</strong>.</p>
+            </div>
+            <div id="importPreviewBox" class="import-preview hidden">
+              <div class="preview-summary" id="importPreviewSummary"></div>
+              <div class="form-actions">
+                <button type="button" id="btnConfirmImport" class="btn btn-primary">&#128640; Upload &amp; Sinkronkan ke Database</button>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="form-card">
-          <div class="form-card-header">
-            <h2>2. Sinkronisasi Otomatis dari Google Spreadsheet PTM 2026</h2>
-            <p>Agar setiap perubahan di sheet <code>DATA DB</code> otomatis terkirim ke Control Board ini tanpa upload manual, tempelkan script <code>SyncKeVercel.gs</code> di Apps Script Spreadsheet Anda:</p>
+          <div class="form-card">
+            <div class="form-card-header">
+              <h2>2. Sinkronisasi Otomatis dari Google Spreadsheet PTM 2026</h2>
+              <p>Gunakan script <code>SyncKeVercel.gs</code> di Apps Script Spreadsheet Anda untuk sinkronisasi otomatis:</p>
+            </div>
+            <ol class="sync-steps">
+              <li>Buka Spreadsheet <strong>PTM 2026</strong> &rarr; klik menu <strong>Ekstensi &rarr; Apps Script</strong>.</li>
+              <li>Jalankan fungsi <code>syncDataDbKeVercel()</code> dan pasang <strong>Trigger (Pemicu)</strong> otomatis.</li>
+              <li>Endpoint API Sinkronisasi Anda: <code id="syncEndpointUrl">/api/sync</code></li>
+            </ol>
           </div>
-          <ol class="sync-steps">
-            <li>Buka Spreadsheet <strong>PTM 2026</strong> &rarr; klik menu <strong>Ekstensi &rarr; Apps Script</strong>.</li>
-            <li>Tambah file script baru bernama <code>SyncKeVercel.gs</code> dan tempel kode yang ada di paket ZIP (file <code>SyncKeVercel.gs</code>).</li>
-            <li>Jalankan fungsi <code>syncDataDbKeVercel()</code> sekali dan pasang <strong>Trigger (Pemicu)</strong> otomatis setiap 5 atau 15 menit.</li>
-            <li>Endpoint API Sinkronisasi Anda: <code id="syncEndpointUrl">/api/sync</code></li>
-          </ol>
         </div>
       </div>
-    </section>
 
-    <!-- TAB 5: TABEL DATA LENGKAP -->
-    <section id="tab-table" class="tab-content">
-      <div class="table-card">
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>PKB</th>
-                <th>Nopol</th>
-                <th>Kendaraan &amp; Warna</th>
-                <th>Asuransi</th>
-                <th>SA</th>
-                <th>Grup</th>
-                <th>Kategori</th>
-                <th>Panel</th>
-                <th>Stage Saat Ini</th>
-                <th>Janji Serah (ETA)</th>
-                <th>Status ETA</th>
-                <th>Keterangan</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="unitsTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 6: RIWAYAT LIVE FEED -->
-    <section id="tab-logs" class="tab-content">
-      <div class="table-card">
-        <div class="form-card-header">
-          <h2>Riwayat Live Feed &amp; Perubahan Stage</h2>
-          <p>Mencatat siapa yang memindahkan unit (Admin / PTM atau Kepala Grup) beserta waktu perubahannya.</p>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Waktu</th>
-                <th>User / Aktor</th>
-                <th>Grup</th>
-                <th>Nopol</th>
-                <th>PKB</th>
-                <th>Dari Stage</th>
-                <th>Ke Stage</th>
-                <th>Catatan</th>
-              </tr>
-            </thead>
-            <tbody id="logsTableBody"></tbody>
-          </table>
+      <!-- SUBTAB D: RIWAYAT LIVE FEED -->
+      <div id="subtab-logs" class="admin-subview">
+        <div class="table-card">
+          <div class="form-card-header">
+            <h2>Riwayat Live Feed &amp; Perubahan Stage</h2>
+            <p>Mencatat siapa yang memindahkan unit beserta waktu perubahannya.</p>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>User / Aktor</th>
+                  <th>Grup</th>
+                  <th>Nopol</th>
+                  <th>PKB</th>
+                  <th>Dari Stage</th>
+                  <th>Ke Stage</th>
+                  <th>Catatan</th>
+                </tr>
+              </thead>
+              <tbody id="logsTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- MODAL EDIT / INPUT UNIT (ADMIN = FULL EDIT, KEPALA GRUP = STAGE & CATATAN SAJA) -->
+  <!-- ===================================================================== -->
+  <!-- MODAL EDIT / INPUT UNIT                                               -->
+  <!-- ===================================================================== -->
   <div id="unitModal" class="modal hidden">
     <div class="modal-backdrop" id="modalBackdrop"></div>
     <div class="modal-dialog">
@@ -539,6 +642,36 @@
         </div>
       </form>
     </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ASISTEN AI MENGAMBANG (ANALISA WORKSHOP REAL-TIME)                    -->
+  <!-- ===================================================================== -->
+  <button type="button" id="btnAiFloating" class="ai-floating-btn" onclick="toggleAiPanel()">
+    &#129302; Asisten AI Auto2000
+  </button>
+
+  <div id="aiAssistantBox" class="ai-chat-panel hidden">
+    <div class="ai-chat-header">
+      <div>
+        <strong>&#129302; Asisten AI Bengkel Ponjag</strong>
+        <div style="font-size:11px;opacity:0.85;">Analisa WIP, Overdue, Beban Grup &amp; Bottleneck</div>
+      </div>
+      <button type="button" class="btn-icon" style="color:#fff;" onclick="toggleAiPanel()">&times;</button>
+    </div>
+    <div class="ai-quick-prompts">
+      <button type="button" onclick="askWorkshopAi('ringkasan')">Ringkasan WIP</button>
+      <button type="button" onclick="askWorkshopAi('overdue')">Unit Telat ETA</button>
+      <button type="button" onclick="askWorkshopAi('grup')">Beban per Grup</button>
+      <button type="button" onclick="askWorkshopAi('bottleneck')">Unit Stuck</button>
+    </div>
+    <div id="aiChatMessages" class="ai-chat-messages">
+      <div class="ai-msg bot">Halo! Tanyakan kondisi bengkel hari ini, misalnya <em>"Cek unit telat grup Muchtar"</em> atau ketik <strong>Nopol</strong> untuk melacak posisi kendaraan.</div>
+    </div>
+    <form id="aiChatForm" class="ai-chat-input-row" onsubmit="handleAiSubmit(event)">
+      <input type="text" id="aiPromptInput" placeholder="Ketik pertanyaan atau Nopol..." autocomplete="off" />
+      <button type="submit" class="btn btn-primary btn-sm">Kirim</button>
+    </form>
   </div>
 
   <div id="toast" class="toast hidden"></div>
