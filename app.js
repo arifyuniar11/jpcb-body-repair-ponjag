@@ -15,6 +15,16 @@ const STAGES = [
   'READY TO DELIVERY / SELESAI'
 ];
 
+const MATRIX_COLUMNS = [
+  { id: 'ESTIMASI', title: 'ESTIMASI', stages: ['ESTIMASI'] },
+  { id: 'BODY', title: 'BODY REPAIR', stages: ['WAITING BODY', 'PROSES BODY'] },
+  { id: 'PUTTY', title: 'PUTTY / DEMPUL', stages: ['WAITING PUTTY', 'PROSES PUTTY'] },
+  { id: 'PAINTING', title: 'PAINTING / OVEN', stages: ['WAITING PAINTING', 'PROSES PAINTING'] },
+  { id: 'POLES', title: 'POLES & PASANG', stages: ['WAITING POLESPASANG', 'PROSES POLESPASANG'] },
+  { id: 'FI', title: 'FINAL INSPECTION', stages: ['WAITING FI', 'PROSES FI', 'FINISH FI NOT READY'] },
+  { id: 'STOPPAGE', title: 'JOB STOPPAGE', stages: ['JOB STOPPAGE'], isStoppage: true }
+];
+
 const GROUPS = ['Muchtar', 'Iyus', 'Wawan', 'Ponco', 'Ruli'];
 
 const ASURANSI_LIST = [
@@ -94,9 +104,11 @@ let state = {
   units: [],
   logs: [],
   demoMode: false,
-  user: null, // { username, nama_tampil, role: 'admin'|'kepala_grup'|'tv', grup: 'ALL'|'Muchtar'|... }
+  user: null,
   token: localStorage.getItem('jpcb_ponjag_v4_token') || '',
   etaFilter: 'ALL',
+  boardMode: 'matrix', // 'matrix' | 'kanban' | 'schedule'
+  tvMode: false,
   parsedImportRows: []
 };
 
@@ -124,6 +136,29 @@ function formatDisplayDate(dateStr) {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+function getStageStatusBadge(stage) {
+  const s = String(stage || '').toUpperCase();
+  if (s.startsWith('PROSES')) return { text: 'PROSES', cls: 'st-proses' };
+  if (s.startsWith('WAITING')) return { text: 'WAIT', cls: 'st-wait' };
+  if (s === 'ESTIMASI') return { text: 'ESTIMASI', cls: 'st-est' };
+  if (s === 'FINISH FI NOT READY') return { text: 'NOT READY', cls: 'st-notready' };
+  if (s === 'JOB STOPPAGE') return { text: 'STOPPAGE', cls: 'st-stop' };
+  return { text: 'SELESAI', cls: 'st-done' };
+}
+
+function getBottleneckInfo(unit) {
+  if (unit.stage === 'READY TO DELIVERY / SELESAI') {
+    return { hours: 0, label: '', isStuck: false };
+  }
+  const ref = unit.updated_at || unit.created_at || (unit.tgl_masuk ? unit.tgl_masuk + 'T08:00:00' : '');
+  if (!ref) return { hours: 0, label: '', isStuck: false };
+  const diffMs = Date.now() - new Date(ref).getTime();
+  const hours = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60)));
+  const isStuck = hours >= 24 || unit.stage === 'JOB STOPPAGE';
+  const label = hours >= 48 ? `${Math.floor(hours / 24)}hri` : `${hours}h`;
+  return { hours, label, isStuck };
+}
+
 function getEtaInfo(unit) {
   if (unit.stage === 'READY TO DELIVERY / SELESAI') {
     const onTime = !unit.tgl_selesai || unit.tgl_selesai <= unit.janji_selesai;
@@ -132,6 +167,7 @@ function getEtaInfo(unit) {
       cardClass: 'card-done',
       urgencyText: onTime ? 'SELESAI ON-TIME' : 'SELESAI (TELAT)',
       shortLabel: onTime ? 'Selesai On-Time' : 'Selesai Telat',
+      shortBadge: onTime ? 'ON-TIME' : 'TELAT',
       onTime
     };
   }
@@ -141,8 +177,9 @@ function getEtaInfo(unit) {
     return {
       code: 'OVERDUE',
       cardClass: 'card-overdue',
-      urgencyText: `SANGAT KRITIS • Terlambat ${Math.abs(diff)} Hari`,
+      urgencyText: `Terlambat ${Math.abs(diff)} Hari`,
       shortLabel: `Telat ${Math.abs(diff)} Hari`,
+      shortBadge: `${Math.abs(diff)}h`,
       onTime: false
     };
   }
@@ -152,6 +189,7 @@ function getEtaInfo(unit) {
       cardClass: 'card-today',
       urgencyText: 'HARUS HARI INI',
       shortLabel: 'Hari Ini',
+      shortBadge: 'Hari Ini',
       onTime: true
     };
   }
@@ -161,6 +199,7 @@ function getEtaInfo(unit) {
       cardClass: 'card-tomorrow',
       urgencyText: 'JANJI BESOK (H+1)',
       shortLabel: 'Besok',
+      shortBadge: 'H+1',
       onTime: true
     };
   }
@@ -170,6 +209,7 @@ function getEtaInfo(unit) {
       cardClass: 'card-h3',
       urgencyText: `PANTAU H-${diff}`,
       shortLabel: `H-${diff}`,
+      shortBadge: `H-${diff}`,
       onTime: true
     };
   }
@@ -178,6 +218,7 @@ function getEtaInfo(unit) {
     cardClass: 'card-safe',
     urgencyText: `AMAN (H-${diff})`,
     shortLabel: `Aman (H-${diff})`,
+    shortBadge: `H-${diff}`,
     onTime: true
   };
 }
@@ -196,7 +237,60 @@ window.fillLogin = function(user, pass) {
 };
 
 // =========================================================================
-// ROLE & HAK AKSES (ADMIN / PTM vs KEPALA GRUP vs TV MODE)
+// NAVIGASI ATAS & MODE LAYAR TV
+// =========================================================================
+window.switchTopSection = function(sectionName, btnEl) {
+  document.querySelectorAll('.top-nav-btn[data-nav]').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+
+  document.querySelectorAll('.main-section').forEach(sec => sec.classList.remove('active'));
+  const target = document.getElementById('section-' + sectionName);
+  if (target) target.classList.add('active');
+
+  if (sectionName === 'kpi-report') renderReportsAndCharts();
+  if (sectionName === 'mobile-grup') renderMobileGroupView();
+};
+
+window.switchBoardMode = function(mode, btnEl) {
+  state.boardMode = mode;
+  document.querySelectorAll('.mode-pill').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+
+  document.querySelectorAll('.board-subview').forEach(v => v.classList.remove('active'));
+  const target = document.getElementById('view-' + mode);
+  if (target) target.classList.add('active');
+
+  renderActiveBoardView();
+};
+
+window.switchAdminSubtab = function(subName, btnEl) {
+  document.querySelectorAll('.subtab-btn').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+
+  document.querySelectorAll('.admin-subview').forEach(v => v.classList.remove('active'));
+  const target = document.getElementById('subtab-' + subName);
+  if (target) target.classList.add('active');
+};
+
+window.toggleTvDisplayMode = function() {
+  state.tvMode = !state.tvMode;
+  const btn = document.getElementById('btnToggleTv');
+  if (state.tvMode) {
+    document.body.classList.add('tv-mode-active', 'tv-compact');
+    document.getElementById('viewDensity').value = 'compact';
+    btn.classList.add('active');
+    switchTopSection('board', document.querySelector('.top-nav-btn[data-nav="board"]'));
+    showToast('Mode Layar TV Aktif — Klik "Layar TV" lagi untuk kembali normal.');
+  } else {
+    document.body.classList.remove('tv-mode-active', 'tv-compact');
+    document.getElementById('viewDensity').value = 'normal';
+    btn.classList.remove('active');
+  }
+  renderActiveBoardView();
+};
+
+// =========================================================================
+// ROLE & HAK AKSES
 // =========================================================================
 function enterAppWithUser(user, token = '') {
   state.user = user;
@@ -216,41 +310,42 @@ function enterAppWithUser(user, token = '') {
   const isKepalaGrup = user.role === 'kepala_grup';
   const isTv = user.role === 'tv';
 
-  // Badge role di header
   const badge = document.getElementById('activeUserBadge');
   if (isAdmin) {
-    badge.textContent = `${user.nama_tampil} • Admin Full Akses`;
-    badge.className = 'user-role-badge role-admin';
-    document.getElementById('boardHeadline').textContent = 'CONTROL BOARD AUTO 2000 PONDOK JAGUNG ALL';
+    badge.innerHTML = `&#128737; ADMIN • ${user.nama_tampil}`;
+    document.getElementById('boardHeadline').textContent = 'Cabang Pondok Jagung • ALL GRUP';
   } else if (isKepalaGrup) {
-    badge.textContent = `${user.nama_tampil} • Kepala Grup`;
-    badge.className = 'user-role-badge';
-    document.getElementById('boardHeadline').textContent = `CONTROL BOARD — ${user.nama_tampil.toUpperCase()}`;
+    badge.innerHTML = `&#128100; ${user.nama_tampil.toUpperCase()}`;
+    document.getElementById('boardHeadline').textContent = `Cabang Pondok Jagung • ${user.nama_tampil.toUpperCase()}`;
   } else {
-    badge.textContent = 'Mode Monitor TV (Read-Only)';
-    badge.className = 'user-role-badge role-tv';
-    document.getElementById('boardHeadline').textContent = 'CONTROL BOARD AUTO 2000 PONDOK JAGUNG ALL';
+    badge.innerHTML = `&#128250; MONITOR TV`;
+    document.getElementById('boardHeadline').textContent = 'Cabang Pondok Jagung • LIVE MONITOR';
   }
 
-  // Sembunyikan fitur Admin-only dari Kepala Grup dan TV
   document.querySelectorAll('.admin-only').forEach(el => {
     if (isAdmin) el.classList.remove('hidden');
     else el.classList.add('hidden');
   });
 
-  // Kunci dropdown filter Grup jika login sebagai Kepala Grup
   const filterGroup = document.getElementById('filterGroup');
+  const mobileGrpSel = document.getElementById('mobileGroupSelect');
   if (isKepalaGrup) {
     filterGroup.value = user.grup;
     filterGroup.disabled = true;
+    mobileGrpSel.value = user.grup;
+    mobileGrpSel.disabled = true;
   } else {
     filterGroup.value = 'ALL';
     filterGroup.disabled = false;
+    mobileGrpSel.value = 'ALL';
+    mobileGrpSel.disabled = false;
   }
 
   if (isTv) {
+    state.tvMode = true;
+    document.body.classList.add('tv-mode-active', 'tv-compact');
     document.getElementById('viewDensity').value = 'compact';
-    document.body.classList.add('tv-compact');
+    document.getElementById('btnToggleTv').classList.add('active');
   }
 
   fetchUnits();
@@ -259,6 +354,8 @@ function enterAppWithUser(user, token = '') {
 function logoutUser() {
   state.user = null;
   state.token = '';
+  state.tvMode = false;
+  document.body.classList.remove('tv-mode-active', 'tv-compact');
   localStorage.removeItem('jpcb_ponjag_v4_token');
   localStorage.removeItem('jpcb_ponjag_v4_user');
   document.getElementById('mainApp').classList.add('hidden');
@@ -293,7 +390,6 @@ function populateDropdowns() {
     ].join('');
   });
 
-  // Filter toolbar dropdowns
   document.getElementById('filterSa').innerHTML =
     `<option value="ALL">Semua SA</option>` + SA_LIST.map(s => `<option value="${s}">${s}</option>`).join('');
 
@@ -398,8 +494,8 @@ function saveLocalDemoData() {
 
 function updateTimestamp() {
   const now = new Date();
-  const str = now.toLocaleDateString('id-ID') + ', ' + now.toTimeString().slice(0, 8).replace(/:/g, '.');
-  document.getElementById('lastUpdateText').textContent = `Last Update : ${str}`;
+  const str = now.toLocaleDateString('id-ID') + ' ' + now.toTimeString().slice(0, 8);
+  document.getElementById('lastUpdateText').textContent = `Update ${str}`;
 }
 
 async function fetchUnits() {
@@ -410,8 +506,8 @@ async function fetchUnits() {
     if (!res.ok) {
       if (data.code === 'ENV_MISSING') {
         state.demoMode = true;
-        pill.innerHTML = '&#9679; Mode Lokal Offline';
-        pill.className = 'live-dot-badge offline';
+        pill.innerHTML = '&#9679; MODE LOKAL';
+        pill.className = 'live-status-pill offline';
         document.getElementById('demoBanner').classList.remove('hidden');
         loadLocalDemoData();
         updateTimestamp();
@@ -423,15 +519,15 @@ async function fetchUnits() {
     state.demoMode = false;
     state.units = data.units || [];
     state.logs = data.logs || [];
-    pill.innerHTML = '&#9679; Live Sync';
-    pill.className = 'live-dot-badge';
+    pill.innerHTML = '&#9679; LIVE: Supabase Sync';
+    pill.className = 'live-status-pill';
     document.getElementById('demoBanner').classList.add('hidden');
     updateTimestamp();
     renderAll();
   } catch {
     state.demoMode = true;
-    pill.innerHTML = '&#9679; Mode Lokal Offline';
-    pill.className = 'live-dot-badge offline';
+    pill.innerHTML = '&#9679; MODE LOKAL';
+    pill.className = 'live-status-pill offline';
     document.getElementById('demoBanner').classList.remove('hidden');
     loadLocalDemoData();
     updateTimestamp();
@@ -557,17 +653,16 @@ async function deleteUnit(id) {
 }
 
 // =========================================================================
-// FILTERING & RENDERING
+// FILTERING & SUMMARY
 // =========================================================================
 window.selectEtaFilter = function(code, cardEl) {
   state.etaFilter = code;
-  document.querySelectorAll('.eta-card').forEach(c => c.classList.remove('active-filter'));
+  document.querySelectorAll('.kpi-box').forEach(c => c.classList.remove('active-filter'));
   if (cardEl) cardEl.classList.add('active-filter');
   renderAll();
 };
 
 function getBaseScopeUnits() {
-  // Jika login sebagai Kepala Grup, kunci scope ke grupnya
   if (state.user && state.user.role === 'kepala_grup') {
     return state.units.filter(u => (u.grup || '').toLowerCase() === state.user.grup.toLowerCase());
   }
@@ -590,10 +685,17 @@ function getFilteredUnits() {
     if (katVal !== 'ALL' && (u.kategori || '').toUpperCase() !== katVal.toUpperCase()) return false;
 
     const eta = getEtaInfo(u);
-    if (state.etaFilter !== 'ALL') {
-      if (state.etaFilter !== eta.code) return false;
+    const bn = getBottleneckInfo(u);
+
+    if (state.etaFilter === 'DONE') {
+      if (eta.code !== 'DONE') return false;
+    } else if (state.etaFilter === 'STOPPAGE') {
+      if (u.stage !== 'JOB STOPPAGE') return false;
+    } else if (state.etaFilter === 'STUCK') {
+      if (eta.code === 'DONE' || !bn.isStuck) return false;
+    } else if (state.etaFilter !== 'ALL') {
+      if (eta.code !== state.etaFilter) return false;
     } else {
-      // Pada "Total Unit", tampilkan WIP aktif (tidak mencampur yang sudah Ready to Delivery)
       if (eta.code === 'DONE') return false;
     }
 
@@ -610,7 +712,7 @@ function renderSummaryCards() {
   const wipUnits = scopeUnits.filter(u => u.stage !== 'READY TO DELIVERY / SELESAI');
   const doneUnits = scopeUnits.filter(u => u.stage === 'READY TO DELIVERY / SELESAI');
 
-  let overdue = 0, today = 0, tomorrow = 0, h3 = 0, safe = 0;
+  let overdue = 0, today = 0, tomorrow = 0, h3 = 0, safe = 0, stoppage = 0, stuck = 0;
   let totalPanels = 0;
 
   wipUnits.forEach(u => {
@@ -621,20 +723,25 @@ function renderSummaryCards() {
     else if (code === 'TOMORROW') tomorrow++;
     else if (code === 'H3') h3++;
     else safe++;
+
+    if (u.stage === 'JOB STOPPAGE') stoppage++;
+    if (getBottleneckInfo(u).isStuck) stuck++;
   });
 
   const onTimeDone = doneUnits.filter(u => getEtaInfo(u).onTime).length;
   const otdPct = doneUnits.length ? Math.round((onTimeDone / doneUnits.length) * 100) : 100;
 
   document.getElementById('sumTotal').textContent = wipUnits.length;
-  document.getElementById('sumTotalPanel').textContent = `${totalPanels} Panel WIP`;
+  document.getElementById('sumTotalPanel').textContent = `${Math.round(totalPanels * 10) / 10}p`;
   document.getElementById('sumOverdue').textContent = overdue;
   document.getElementById('sumToday').textContent = today;
   document.getElementById('sumTomorrow').textContent = tomorrow;
   document.getElementById('sumH3').textContent = h3;
   document.getElementById('sumSafe').textContent = safe;
+  document.getElementById('sumStoppage').textContent = stoppage;
+  document.getElementById('sumStuck').textContent = stuck;
   document.getElementById('sumDone').textContent = doneUnits.length;
-  document.getElementById('sumOtdPct').textContent = `OTD: ${otdPct}% (${onTimeDone}/${doneUnits.length})`;
+  document.getElementById('sumOtdPct').textContent = `OTD: ${otdPct}%`;
 }
 
 function renderLiveFeedTicker() {
@@ -645,75 +752,312 @@ function renderLiveFeedTicker() {
   }
   const latest = state.logs[0];
   const dt = latest.changed_at
-    ? new Date(latest.changed_at).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    ? new Date(latest.changed_at).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     : '';
   const actor = latest.aktor || (latest.grup ? `Grup ${latest.grup}` : 'Admin');
   ticker.innerHTML = `
     <strong>&#9889; Live Feed:</strong>
-    <span>[${dt}] <strong>${actor}</strong> memindahkan Nopol <strong>${latest.nopol}</strong> (PKB: ${latest.pkb}) dari status <em>${latest.dari_stage}</em> &rarr; <strong>${latest.ke_stage}</strong></span>
+    <span>[${dt}] <strong>${actor}</strong> &rarr; <strong>${latest.nopol}</strong> (${latest.ke_stage})</span>
   `;
 }
 
-function renderBoard() {
-  const board = document.getElementById('kanbanBoard');
-  const filtered = getFilteredUnits();
+// =========================================================================
+// BUILD MODERN JPCB CARD (DIPAKAI DI MATRIX, KANBAN & JADWAL)
+// =========================================================================
+function buildJpcbUnitCard(u, options = {}) {
+  const eta = getEtaInfo(u);
+  const stBadge = getStageStatusBadge(u.stage);
+  const bn = getBottleneckInfo(u);
   const isAdmin = state.user && state.user.role === 'admin';
   const isKepalaGrup = state.user && state.user.role === 'kepala_grup';
+  const canMove = !state.tvMode && (isAdmin || (isKepalaGrup && (u.grup || '').toLowerCase() === state.user.grup.toLowerCase()));
 
-  board.innerHTML = STAGES.map(stage => {
-    const items = filtered.filter(u => u.stage === stage);
-    const headerClass =
-      stage === 'JOB STOPPAGE' ? 'stage-stoppage' :
-      stage === 'READY TO DELIVERY / SELESAI' ? 'stage-done' : '';
+  const etaBadgeHtml = eta.code === 'OVERDUE'
+    ? `<span class="card-alert-tag tag-overdue">&#9888; ${eta.shortBadge}</span>`
+    : eta.code === 'TODAY'
+    ? `<span class="card-alert-tag tag-today">&#128293; Hari Ini</span>`
+    : eta.code === 'TOMORROW'
+    ? `<span class="card-alert-tag tag-tomorrow">Besok</span>`
+    : eta.code === 'H3'
+    ? `<span class="card-alert-tag tag-h3">${eta.shortBadge}</span>`
+    : eta.code === 'DONE'
+    ? `<span class="card-alert-tag tag-done">${eta.shortBadge}</span>`
+    : `<span class="card-alert-tag tag-safe">${eta.shortBadge}</span>`;
 
-    const cardsHtml = items.map(u => {
-      const eta = getEtaInfo(u);
-      const canMove = isAdmin || (isKepalaGrup && (u.grup || '').toLowerCase() === state.user.grup.toLowerCase());
-      const stageOptions = STAGES.map(s =>
-        `<option value="${s}" ${s === u.stage ? 'selected' : ''}>${s}</option>`
-      ).join('');
+  const stageOptions = STAGES.map(s =>
+    `<option value="${s}" ${s === u.stage ? 'selected' : ''}>${s}</option>`
+  ).join('');
 
-      const actionHtml = canMove
-        ? `
-          <div class="u-actions">
-            <select class="quick-stage-select" onchange="handleQuickStageChange('${u.id}', this.value)">
-              ${stageOptions}
-            </select>
-            <button type="button" class="btn-card-edit" onclick="openEditModal('${u.id}')">${isAdmin ? 'Edit' : 'Catatan'}</button>
-          </div>
-        `
-        : '';
+  const quickBarHtml = canMove
+    ? `
+      <div class="jpcb-card-actions" onclick="event.stopPropagation()">
+        <select class="jpcb-stage-dd" onchange="handleQuickStageChange('${u.id}', this.value)">
+          ${stageOptions}
+        </select>
+        <button type="button" class="jpcb-edit-btn" onclick="openEditModal('${u.id}')">${isAdmin ? 'Edit' : 'Note'}</button>
+      </div>
+    `
+    : '';
 
-      return `
-        <div class="unit-card ${eta.cardClass}">
-          <div class="u-line-nopol">
-            <span>&#128663; ${u.nopol}</span>
-            <span>${u.jumlah_panel || 1}P</span>
-          </div>
-          <div class="u-line">&#128196; PKB : ${u.pkb}</div>
-          <div class="u-line">&#128100; SA : ${u.sa || '-'}</div>
-          <div class="u-line">&#128101; ${u.grup}</div>
-          <div class="u-line hide-compact">&#128295; ${u.kategori || 'MEDIUM'} &bull; ${u.tipe_kendaraan}</div>
-          <div class="u-line hide-compact">&#127970; ${u.asuransi || '-'}</div>
-          <div class="u-line u-urgency">&#128293; ${eta.urgencyText}</div>
-          <div class="u-line">&#128197; ETA : ${formatDisplayDate(u.janji_selesai)}</div>
-          ${u.keterangan ? `<div class="u-notes">&#128221; ${u.keterangan}</div>` : ''}
-          ${actionHtml}
+  const dragAttrs = (options.draggable && canMove)
+    ? `draggable="true" ondragstart="handleDragStart(event, '${u.id}')"`
+    : '';
+
+  return `
+    <div class="jpcb-card ${eta.cardClass}" ${dragAttrs} onclick="openEditModal('${u.id}')">
+      <div class="jpcb-card-top">
+        <span class="jpcb-nopol">${u.nopol}</span>
+        <span class="st-pill ${stBadge.cls}">${stBadge.text}</span>
+      </div>
+      <div class="jpcb-spec-line">
+        <strong>${u.tipe_kendaraan || 'Toyota'}</strong> &bull; ${u.jumlah_panel || 1}p &bull; ${u.kategori || 'MEDIUM'}
+      </div>
+      <div class="jpcb-meta-line hide-compact">
+        PKB: ${u.pkb} &bull; SA: ${u.sa || '-'} ${options.showGroup ? `&bull; <strong>${u.grup}</strong>` : ''}
+      </div>
+      <div class="jpcb-ins-line hide-compact">${u.asuransi || '-'}</div>
+      <div class="jpcb-card-bottom">
+        <span class="jpcb-eta-date">${u.janji_selesai ? u.janji_selesai.slice(0, 10) : '-'}</span>
+        <div class="jpcb-right-tags">
+          ${bn.label ? `<span class="bn-chip ${bn.isStuck ? 'bn-stuck' : ''}" title="Durasi di tahap ini">${bn.label}</span>` : ''}
+          ${etaBadgeHtml}
         </div>
+      </div>
+      ${u.keterangan ? `<div class="jpcb-note-strip hide-compact">&#128221; ${u.keterangan}</div>` : ''}
+      ${quickBarHtml}
+    </div>
+  `;
+}
+
+// =========================================================================
+// VIEW 1A: MATRIX GRUP x TAHAP (PERSIS SEPERTI /BOARD)
+// =========================================================================
+function renderMatrixBoard() {
+  const container = document.getElementById('matrixBoardContainer');
+  const filtered = getFilteredUnits();
+
+  // Jika filter Unit Selesai aktif, tambahkan kolom Ready to Delivery
+  const cols = state.etaFilter === 'DONE'
+    ? [...MATRIX_COLUMNS, { id: 'DONE', title: 'READY TO DELIVERY', stages: ['READY TO DELIVERY / SELESAI'], isDone: true }]
+    : MATRIX_COLUMNS;
+
+  // Hitung total unit & panel per kolom tahap
+  const colTotals = cols.map(col => {
+    const colItems = filtered.filter(u => col.stages.includes(u.stage));
+    const panels = colItems.reduce((sum, u) => sum + (Number(u.jumlah_panel) || 0), 0);
+    return { count: colItems.length, panels: Math.round(panels * 10) / 10 };
+  });
+
+  // Tentukan daftar grup yang tampil
+  const groupFilter = document.getElementById('filterGroup').value;
+  let visibleGroups = [...GROUPS];
+  if (state.user && state.user.role === 'kepala_grup') {
+    visibleGroups = [state.user.grup];
+  } else if (groupFilter !== 'ALL') {
+    visibleGroups = [groupFilter];
+  }
+
+  // Tambahkan grup lain jika ada di data luar 5 grup utama
+  filtered.forEach(u => {
+    const g = (u.grup || '').trim();
+    if (g && !visibleGroups.some(vg => vg.toLowerCase() === g.toLowerCase())) {
+      visibleGroups.push(g);
+    }
+  });
+
+  const headHtml = `
+    <thead>
+      <tr>
+        <th class="matrix-th-group">GRUP &amp; BEBAN</th>
+        ${cols.map((col, idx) => `
+          <th class="matrix-th-stage ${col.isStoppage ? 'th-stoppage' : ''} ${col.isDone ? 'th-done' : ''}">
+            <div class="th-stage-inner">
+              <span>${col.title}</span>
+              <span class="th-load-pill">${colTotals[idx].count}U &bull; ${colTotals[idx].panels}P</span>
+            </div>
+          </th>
+        `).join('')}
+      </tr>
+    </thead>
+  `;
+
+  const bodyHtml = visibleGroups.map(grp => {
+    const grpUnits = filtered.filter(u => (u.grup || '').toLowerCase() === grp.toLowerCase());
+    const grpPanels = Math.round(grpUnits.reduce((s, u) => s + (Number(u.jumlah_panel) || 0), 0) * 10) / 10;
+    const grpLate = grpUnits.filter(u => getEtaInfo(u).code === 'OVERDUE').length;
+
+    const cellsHtml = cols.map(col => {
+      const cellUnits = grpUnits.filter(u => col.stages.includes(u.stage));
+      const defaultDropStage = col.stages[0];
+      if (!cellUnits.length) {
+        return `
+          <td class="matrix-td-cell empty-cell"
+              ondragover="event.preventDefault()"
+              ondrop="handleMatrixDrop(event, '${grp}', '${defaultDropStage}')">
+            <div class="empty-dash">&mdash;</div>
+          </td>
+        `;
+      }
+      return `
+        <td class="matrix-td-cell"
+            ondragover="event.preventDefault()"
+            ondrop="handleMatrixDrop(event, '${grp}', '${defaultDropStage}')">
+          <div class="matrix-cards-stack">
+            ${cellUnits.map(u => buildJpcbUnitCard(u, { draggable: true, showGroup: false })).join('')}
+          </div>
+        </td>
       `;
     }).join('');
 
     return `
-      <div class="stage-col">
+      <tr>
+        <td class="matrix-td-group">
+          <div class="grp-name-title">${grp}</div>
+          <div class="grp-stats-row">
+            <span class="grp-stat-chip">${grpUnits.length} Unit</span>
+            <span class="grp-stat-chip chip-panel">${grpPanels} Panel</span>
+          </div>
+          ${grpLate > 0 ? `<div class="grp-late-pill">&#128293; ${grpLate} Late</div>` : `<div class="grp-ok-pill">&#9989; On Track</div>`}
+        </td>
+        ${cellsHtml}
+      </tr>
+    `;
+  }).join('');
+
+  container.innerHTML = `<table class="jpcb-matrix-table">${headHtml}<tbody>${bodyHtml}</tbody></table>`;
+}
+
+// =========================================================================
+// VIEW 1B: KANBAN DRAG & DROP 14 TAHAPAN
+// =========================================================================
+function renderKanbanBoard() {
+  const board = document.getElementById('kanbanBoard');
+  const filtered = getFilteredUnits();
+
+  board.innerHTML = STAGES.map(stage => {
+    const items = filtered.filter(u => u.stage === stage);
+    const panels = Math.round(items.reduce((s, u) => s + (Number(u.jumlah_panel) || 0), 0) * 10) / 10;
+    const headerClass =
+      stage === 'JOB STOPPAGE' ? 'stage-stoppage' :
+      stage === 'READY TO DELIVERY / SELESAI' ? 'stage-done' : '';
+
+    const cardsHtml = items.map(u => buildJpcbUnitCard(u, { draggable: true, showGroup: true })).join('');
+
+    return `
+      <div class="stage-col"
+           ondragover="event.preventDefault()"
+           ondrop="handleStageDrop(event, '${stage}')">
         <div class="stage-header ${headerClass}">
-          <span>${stage} (${items.length})</span>
+          <span>${stage}</span>
+          <span class="col-count-pill">${items.length}U • ${panels}P</span>
         </div>
-        <div class="stage-cards">${cardsHtml}</div>
+        <div class="stage-cards">${cardsHtml || '<div class="empty-dash" style="padding:18px 0;">Kosong</div>'}</div>
       </div>
     `;
   }).join('');
 }
 
+// =========================================================================
+// VIEW 1C: JADWAL JANJI SERAH (GROUP BY ETA)
+// =========================================================================
+function renderScheduleBoard() {
+  const board = document.getElementById('scheduleBoard');
+  const filtered = getFilteredUnits();
+
+  const buckets = [
+    { code: 'OVERDUE', title: 'TELAT ETA (OVERDUE)', cls: 'stage-stoppage' },
+    { code: 'TODAY', title: 'DEADLINE HARI INI', cls: 'stage-today' },
+    { code: 'TOMORROW', title: 'JANJI BESOK (H+1)', cls: 'stage-tomorrow' },
+    { code: 'H3', title: 'PANTAU H-2 s/d H-3', cls: 'stage-h3' },
+    { code: 'SAFE', title: 'AMAN (> 3 HARI)', cls: 'stage-safe' }
+  ];
+
+  board.innerHTML = buckets.map(b => {
+    const items = filtered.filter(u => getEtaInfo(u).code === b.code);
+    const panels = Math.round(items.reduce((s, u) => s + (Number(u.jumlah_panel) || 0), 0) * 10) / 10;
+    return `
+      <div class="stage-col" style="min-width:270px;max-width:270px;">
+        <div class="stage-header ${b.cls}">
+          <span>${b.title}</span>
+          <span class="col-count-pill">${items.length}U • ${panels}P</span>
+        </div>
+        <div class="stage-cards">
+          ${items.map(u => buildJpcbUnitCard(u, { draggable: false, showGroup: true })).join('') || '<div class="empty-dash" style="padding:18px 0;">Tidak ada unit</div>'}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderActiveBoardView() {
+  if (state.boardMode === 'matrix') renderMatrixBoard();
+  else if (state.boardMode === 'kanban') renderKanbanBoard();
+  else renderScheduleBoard();
+}
+
+// =========================================================================
+// SECTION 2: MODE MOBILE KEPALA GRUP
+// =========================================================================
+window.renderMobileGroupView = function() {
+  const container = document.getElementById('mobileGroupContainer');
+  const selGrp = document.getElementById('mobileGroupSelect').value;
+
+  const units = state.units.filter(u => {
+    if (u.stage === 'READY TO DELIVERY / SELESAI') return false;
+    if (selGrp !== 'ALL' && (u.grup || '').toLowerCase() !== selGrp.toLowerCase()) return false;
+    return true;
+  });
+
+  if (!units.length) {
+    container.innerHTML = `<div class="form-card" style="text-align:center;color:#64748b;">Tidak ada unit WIP aktif untuk grup ini.</div>`;
+    return;
+  }
+
+  container.innerHTML = units.map(u => buildJpcbUnitCard(u, { draggable: false, showGroup: true })).join('');
+};
+
+// =========================================================================
+// DRAG & DROP HANDLERS
+// =========================================================================
+window.handleDragStart = function(e, unitId) {
+  e.dataTransfer.setData('text/plain', unitId);
+};
+
+window.handleStageDrop = async function(e, targetStage) {
+  e.preventDefault();
+  const unitId = e.dataTransfer.getData('text/plain');
+  if (!unitId) return;
+  const u = state.units.find(item => item.id === unitId);
+  if (!u || u.stage === targetStage) return;
+  try {
+    await updateUnit(unitId, { stage: targetStage });
+  } catch (err) {
+    showToast('Gagal memindahkan unit: ' + err.message);
+  }
+};
+
+window.handleMatrixDrop = async function(e, targetGrup, targetStage) {
+  e.preventDefault();
+  const unitId = e.dataTransfer.getData('text/plain');
+  if (!unitId) return;
+  const u = state.units.find(item => item.id === unitId);
+  if (!u) return;
+
+  const isAdmin = state.user && state.user.role === 'admin';
+  const updates = { stage: targetStage };
+  if (isAdmin && u.grup.toLowerCase() !== targetGrup.toLowerCase()) {
+    updates.grup = targetGrup;
+  }
+  try {
+    await updateUnit(unitId, updates);
+  } catch (err) {
+    showToast('Gagal memindahkan unit: ' + err.message);
+  }
+};
+
+// =========================================================================
+// TABEL DATA LENGKAP & LOGS
+// =========================================================================
 function renderTable() {
   const tbody = document.getElementById('unitsTableBody');
   const filtered = getFilteredUnits();
@@ -910,20 +1254,115 @@ function renderReportsAndCharts() {
 function renderAll() {
   renderSummaryCards();
   renderLiveFeedTicker();
-  renderBoard();
+  renderActiveBoardView();
+  renderMobileGroupView();
   renderTable();
   renderLogs();
-  renderReportsAndCharts();
+  if (document.getElementById('section-kpi-report').classList.contains('active')) {
+    renderReportsAndCharts();
+  }
 }
 
 // =========================================================================
-// IMPORT EXCEL / CSV (120+ UNIT SEKALIGUS)
+// ASISTEN AI MENGAMBANG (ANALISA WORKSHOP BAHASA SEHARI-HARI)
+// =========================================================================
+window.toggleAiPanel = function() {
+  document.getElementById('aiAssistantBox').classList.toggle('hidden');
+};
+
+function appendAiMsg(text, role) {
+  const box = document.getElementById('aiChatMessages');
+  const div = document.createElement('div');
+  div.className = `ai-msg ${role}`;
+  div.innerHTML = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+window.askWorkshopAi = function(topic) {
+  const wip = state.units.filter(u => u.stage !== 'READY TO DELIVERY / SELESAI');
+  const totalPanel = Math.round(wip.reduce((s, u) => s + (Number(u.jumlah_panel) || 0), 0) * 10) / 10;
+  const overdue = wip.filter(u => getEtaInfo(u).code === 'OVERDUE');
+  const todayList = wip.filter(u => getEtaInfo(u).code === 'TODAY');
+  const stoppage = wip.filter(u => u.stage === 'JOB STOPPAGE');
+
+  if (topic === 'ringkasan') {
+    appendAiMsg(
+      `Saat ini bengkel memegang <strong>${wip.length} unit aktif (${totalPanel} panel)</strong>.<br>` +
+      `• Telat ETA: <strong>${overdue.length} unit</strong><br>` +
+      `• Deadline Hari Ini: <strong>${todayList.length} unit</strong><br>` +
+      `• Job Stoppage: <strong>${stoppage.length} unit</strong>`,
+      'bot'
+    );
+  } else if (topic === 'overdue') {
+    const top5 = overdue.slice(0, 5).map(u => `• <strong>${u.nopol}</strong> (${u.grup} - ${u.stage}, ETA ${formatDisplayDate(u.janji_selesai)})`).join('<br>');
+    appendAiMsg(
+      overdue.length
+        ? `Ada <strong>${overdue.length} unit lewat janji serah</strong>. Prioritas utama:<br>${top5}`
+        : `Mantap! Tidak ada unit yang lewat janji serah saat ini.`,
+      'bot'
+    );
+  } else if (topic === 'grup') {
+    const lines = GROUPS.map(g => {
+      const gu = wip.filter(u => (u.grup || '').toLowerCase() === g.toLowerCase());
+      const gp = Math.round(gu.reduce((s, u) => s + (Number(u.jumlah_panel) || 0), 0) * 10) / 10;
+      const gl = gu.filter(u => getEtaInfo(u).code === 'OVERDUE').length;
+      return `• <strong>${g}</strong>: ${gu.length} unit (${gp}p) — ${gl} telat`;
+    }).join('<br>');
+    appendAiMsg(`Distribusi beban kerja aktif per grup:<br>${lines}`, 'bot');
+  } else if (topic === 'bottleneck') {
+    const stuck = wip.filter(u => getBottleneckInfo(u).isStuck);
+    const list = stuck.slice(0, 5).map(u => `• <strong>${u.nopol}</strong> di <em>${u.stage}</em> (${u.grup})`).join('<br>');
+    appendAiMsg(
+      stuck.length
+        ? `Ditemukan <strong>${stuck.length} unit</strong> tertahan &gt;24 jam atau Job Stoppage:<br>${list}`
+        : `Aliran produksi lancar, belum ada bottleneck &gt;24 jam.`,
+      'bot'
+    );
+  }
+};
+
+window.handleAiSubmit = function(e) {
+  e.preventDefault();
+  const input = document.getElementById('aiPromptInput');
+  const q = input.value.trim();
+  if (!q) return;
+  appendAiMsg(q, 'user');
+  input.value = '';
+
+  const low = q.toLowerCase();
+  // Cek apakah mencari Nopol atau PKB spesifik
+  const matchedUnit = state.units.find(u =>
+    low.includes((u.nopol || '').toLowerCase()) ||
+    (u.pkb && low.includes(String(u.pkb).toLowerCase()))
+  );
+
+  if (matchedUnit) {
+    const eta = getEtaInfo(matchedUnit);
+    appendAiMsg(
+      `Unit <strong>${matchedUnit.nopol}</strong> (PKB ${matchedUnit.pkb} • ${matchedUnit.tipe_kendaraan}):<br>` +
+      `• Posisi: <strong>${matchedUnit.stage}</strong><br>` +
+      `• Grup: <strong>${matchedUnit.grup}</strong> | SA: ${matchedUnit.sa || '-'}<br>` +
+      `• Janji Serah: ${formatDisplayDate(matchedUnit.janji_selesai)} (${eta.shortLabel})`,
+      'bot'
+    );
+    return;
+  }
+
+  if (low.includes('telat') || low.includes('overdue')) return askWorkshopAi('overdue');
+  if (low.includes('grup') || low.includes('muchtar') || low.includes('iyus') || low.includes('wawan') || low.includes('ponco') || low.includes('ruli')) {
+    return askWorkshopAi('grup');
+  }
+  if (low.includes('stuck') || low.includes('stoppage') || low.includes('lama')) return askWorkshopAi('bottleneck');
+  return askWorkshopAi('ringkasan');
+};
+
+// =========================================================================
+// IMPORT EXCEL / CSV
 // =========================================================================
 function parseExcelDate(raw) {
   if (!raw) return '';
-  if (raw instanceof Date && !isNaN(raw)) {
-    return raw.toISOString().slice(0, 10);
-  }
+  if (raw instanceof Date && !isNaN(raw)) return raw.toISOString().slice(0, 10);
   if (typeof raw === 'number' && raw > 20000) {
     const d = new Date(Math.round((raw - 25569) * 86400 * 1000));
     if (!isNaN(d)) return d.toISOString().slice(0, 10);
@@ -1022,7 +1461,7 @@ window.handleQuickStageChange = async function(id, newStage) {
 };
 
 window.openEditModal = function(id) {
-  if (!state.user || state.user.role === 'tv') return;
+  if (!state.user || state.user.role === 'tv' || state.tvMode) return;
   const u = state.units.find(item => item.id === id);
   if (!u) return;
 
@@ -1045,7 +1484,6 @@ window.openEditModal = function(id) {
   setSelectWithFallback(form.elements['asuransi'], 'modalAsuransiCustom', u.asuransi);
   setSelectWithFallback(form.elements['sa'], 'modalSaCustom', u.sa);
 
-  // Kunci field master jika login sebagai Kepala Grup
   form.querySelectorAll('.master-field').forEach(el => {
     el.disabled = !isAdmin;
   });
@@ -1059,7 +1497,7 @@ function openNewModal() {
   form.reset();
   resetCustomInputs('modalUnitForm');
   form.querySelectorAll('.master-field').forEach(el => { el.disabled = false; });
-  document.getElementById('modalTitle').textContent = 'Input Unit Baru (Admin / PTM)';
+  document.getElementById('modalTitle').textContent = 'Input PKB / Unit Baru (Admin / PTM)';
   document.getElementById('modalUnitId').value = '';
   document.getElementById('btnDeleteUnit').classList.add('hidden');
   form.elements['tgl_masuk'].value = todayStr();
@@ -1110,7 +1548,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('inlineTglMasuk').value = todayStr();
   document.getElementById('syncEndpointUrl').textContent = `${window.location.origin}/api/sync`;
 
-  // Cek sesi login tersimpan
   const savedUser = localStorage.getItem('jpcb_ponjag_v4_user');
   if (savedUser && state.token) {
     try {
@@ -1120,7 +1557,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Submit Gerbang Login
   document.getElementById('gateLoginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const username = document.getElementById('gateUsername').value.trim().toLowerCase();
@@ -1144,7 +1580,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       throw new Error('API fallback');
     } catch {
-      // Fallback jika API belum siap / mode lokal
       const localAccounts = {
         arif: { username: 'arif', nama_tampil: 'Arif (PTM)', role: 'admin', grup: 'ALL', pass: 'ptm2026' },
         admin: { username: 'admin', nama_tampil: 'Admin BP', role: 'admin', grup: 'ALL', pass: 'admin123' },
@@ -1169,18 +1604,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnLogout').addEventListener('click', logoutUser);
 
-  // Tabs
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
-      if (btn.dataset.tab === 'kpi-report') renderReportsAndCharts();
-    });
-  });
-
-  // Filters
   ['searchInput', 'filterSa', 'filterAsuransi', 'filterGroup', 'filterKategori'].forEach(id => {
     document.getElementById(id).addEventListener('input', renderAll);
     document.getElementById(id).addEventListener('change', renderAll);
@@ -1199,10 +1622,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!state.user || state.user.role !== 'kepala_grup') {
       document.getElementById('filterGroup').value = 'ALL';
     }
-    selectEtaFilter('ALL', document.querySelector('.eta-card[data-etafilter="ALL"]'));
+    selectEtaFilter('ALL', document.querySelector('.kpi-box[data-etafilter="ALL"]'));
   });
 
-  // Excel import
   document.getElementById('excelFileInput').addEventListener('change', (e) => {
     if (e.target.files && e.target.files[0]) handleExcelUpload(e.target.files[0]);
   });
@@ -1215,8 +1637,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       saveLocalDemoData();
       renderAll();
-      showToast(`Import ${state.parsedImportRows.length} unit selesai (Mode Lokal).`);
-      document.querySelector('[data-tab="board"]').click();
+      showToast(`Import ${state.parsedImportRows.length} unit selesai.`);
+      switchTopSection('board', document.querySelector('.top-nav-btn[data-nav="board"]'));
       return;
     }
 
@@ -1234,13 +1656,12 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast(data.message);
       document.getElementById('importPreviewBox').classList.add('hidden');
       await fetchUnits();
-      document.querySelector('[data-tab="board"]').click();
+      switchTopSection('board', document.querySelector('.top-nav-btn[data-nav="board"]'));
     } catch (err) {
       showToast('Gagal import: ' + err.message);
     }
   });
 
-  // Report filters
   document.getElementById('repDateFrom').addEventListener('change', renderReportsAndCharts);
   document.getElementById('repDateTo').addEventListener('change', renderReportsAndCharts);
   document.getElementById('btnRepThisMonth').addEventListener('click', () => {
@@ -1256,7 +1677,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.getElementById('btnExportReportCsv').addEventListener('click', exportReportCsv);
 
-  // Header buttons & modal
   document.getElementById('btnRefresh').addEventListener('click', fetchUnits);
   document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
   document.getElementById('btnOpenInput').addEventListener('click', openNewModal);
@@ -1273,7 +1693,7 @@ document.addEventListener('DOMContentLoaded', () => {
         e.target.reset();
         resetCustomInputs('inlineUnitForm');
         document.getElementById('inlineTglMasuk').value = todayStr();
-        document.querySelector('[data-tab="board"]').click();
+        switchTopSection('board', document.querySelector('.top-nav-btn[data-nav="board"]'));
       }
     } catch (err) {
       showToast('Gagal menyimpan: ' + err.message);
