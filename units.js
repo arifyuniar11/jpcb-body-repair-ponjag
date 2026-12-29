@@ -46,36 +46,42 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-if (req.method === 'GET') {
-  try {
-    let allUnits = [];
-    let from = 0;
-    const step = 1000;
-    let hasMore = true;
+    if (req.method === 'GET') {
+      let allUnits = [];
+      let from = 0;
+      const step = 1000;
+      let hasMore = true;
 
-    while (hasMore) {
-      const { data, error } = await supabase
-        .from('units')
-        .select('*')
-        .order('janji_selesai', { ascending: true })
-        .range(from, from + step - 1);
+      while (hasMore) {
+        const { data, error } = await supabase
+          .from('units')
+          .select('*')
+          .order('janji_selesai', { ascending: true })
+          .range(from, from + step - 1);
 
-      if (error) throw error;
+        if (error) throw error;
 
-      if (data && data.length > 0) {
-        allUnits = allUnits.concat(data);
-        from += step;
-        if (data.length < step) hasMore = false;
-      } else {
-        hasMore = false;
+        if (data && data.length > 0) {
+          allUnits = allUnits.concat(data);
+          from += step;
+          if (data.length < step) hasMore = false;
+        } else {
+          hasMore = false;
+        }
       }
-    }
 
-    return res.status(200).json(allUnits);
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
-}
+      const { data: logs } = await supabase
+        .from('stage_logs')
+        .select('*')
+        .order('changed_at', { ascending: false })
+        .limit(50);
+
+      return res.status(200).json({
+        status: 'success',
+        units: allUnits,
+        logs: logs || []
+      });
+    }
 
     const user = verifyUserToken(req.headers.authorization);
     if (!user) {
