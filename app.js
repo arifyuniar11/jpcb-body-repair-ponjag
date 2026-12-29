@@ -789,15 +789,14 @@ function buildJpcbUnitCard(u, options = {}) {
   ).join('');
 
   const quickBarHtml = canMove
-    ? `
-      <div class="jpcb-card-actions" onclick="event.stopPropagation()">
-        <select class="jpcb-stage-dd" onchange="handleQuickStageChange('${u.id}', this.value)">
-          ${stageOptions}
-        </select>
-        <button type="button" class="jpcb-edit-btn" onclick="openEditModal('${u.id}')">${isAdmin ? 'Edit' : 'Note'}</button>
-      </div>
-    `
-    : '';
+      ? `
+        <div class="jpcb-card-actions" onclick="event.stopPropagation()">
+          <select class="jpcb-stage-dd" onchange="handleQuickStageChange('${u.id}', this.value)">
+            ${stageOptions}
+          </select>
+        </div>
+      `
+      : '';
 
   const dragAttrs = (options.draggable && canMove)
     ? `draggable="true" ondragstart="handleDragStart(event, '${u.id}')"`
